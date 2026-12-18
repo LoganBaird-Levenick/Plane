@@ -26,8 +26,8 @@ internal class ScreenFeed(context: Context, grant: Intent, revoked: () -> Unit) 
         override fun onCapturedContentVisibilityChanged(isVisible: Boolean) { visible = isVisible }
     }
     init { projection.registerCallback(callback,Handler(Looper.getMainLooper())) }
-    private val display = projection.createVirtualDisplay("Plane",576,1024,metrics.densityDpi,
-        DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.surface,null,null)
+    private val display = checkNotNull(projection.createVirtualDisplay("Plane",576,1024,metrics.densityDpi,
+        DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.surface,null,null))
 
     fun jpeg(): String? {
         if (!visible) return null

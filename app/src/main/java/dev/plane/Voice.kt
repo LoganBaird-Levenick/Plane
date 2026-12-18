@@ -159,12 +159,15 @@ class VoiceService: Service() {
                 post { Voice.ready = true }
                 var loud = 0
                 var frames = 0
+                val lock = checkNotNull(getSystemService(KeyguardManager::class.java))
                 while (running.get()) {
                     val count = record.read(data,0,data.size)
                     if (!running.get()) break
                     check(count>0)
                     val now = SystemClock.elapsedRealtime()
-                    val power = data.take(count).sumOf { abs(it.toInt()) } / count
+                    var magnitude = 0
+                    for (i in 0 until count) magnitude += abs(data[i].toInt())
+                    val power = magnitude / count
                     loud = if (power > 950) loud+1 else 0
                     if (loud >= 3 && now < speakingUntil) {
                         audioEpoch++
@@ -179,7 +182,7 @@ class VoiceService: Service() {
                         if (words.isNotEmpty()) lastInput = now
                         if (words.isNotEmpty() || end) post { Voice.receiver?.invoke(words,end,now) }
                     }
-                    if (now-lastInput > 90_000 || checkNotNull(getSystemService(KeyguardManager::class.java)).isDeviceLocked) {
+                    if (now-lastInput > 90_000 || frames % 5 == 0 && lock.isDeviceLocked) {
                         post { finish() }
                         break
                     }

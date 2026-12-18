@@ -44,7 +44,7 @@ class CalendarStore(private val resolver: ContentResolver) {
         checkNotNull(resolver.query(uri.build(),columns,null,null,null)).use {
             while (it.moveToNext()) {
                 if (it.getLong(6) !in selection || it.getInt(4)==Instances.STATUS_CANCELED ||
-                    it.getInt(5)==Instances.AVAILABILITY_FREE || it.getInt(7)==Instances.ATTENDEE_STATUS_DECLINED) continue
+                    it.getInt(5)==Instances.AVAILABILITY_FREE || it.getInt(7)==android.provider.CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED) continue
                 val allDay = it.getInt(3)!=0
                 fun readInstant(column:Int): Instant {
                     val value = Instant.ofEpochMilli(it.getLong(column))
