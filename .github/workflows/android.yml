@@ -53,6 +53,21 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install -r host/requirements.txt
           .venv/bin/python -m unittest discover -s host -v
+  device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Install Android 17
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"'
+      - run: scripts/speech-deps.sh
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -67,7 +82,9 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-boot-timeout: 360
-          script: ./gradlew connectedDebugAndroidTest --stacktrace
+          script: |
+            adb shell pm list packages | grep -E 'deskclock|settings' || true
+            ./gradlew connectedDebugAndroidTest --stacktrace
       - uses: actions/upload-artifact@v4
         if: always()
         with:

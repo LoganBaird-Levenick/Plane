@@ -41,18 +41,37 @@ class PhoneTest {
             assertTrue("No streaming decode", callbacks>0)
         }
     }
+    @Test fun stopwatchToDraft() {
+        screen.onNodeWithContentDescription("Show commands").performClick()
+        screen.onNodeWithText("Show stopwatch").performScrollTo().performClick()
+        screen.onNodeWithText("Start").performClick()
+        screen.onNodeWithText("Lap").performClick()
+        screen.onNodeWithText("Draft last lap").performScrollTo().performClick()
+        screen.onNodeWithText("Message draft").assertExists()
+        screen.onNodeWithText("Lap 1 ·",substring=true).assertExists()
+    }
+
     @Test fun labClockHandoff() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         screen.onNodeWithContentDescription("Show commands").performClick()
         screen.onNodeWithText("Open Clock").performScrollTo().performClick()
+        val external = device.wait(Until.hasObject(By.pkg(java.util.regex.Pattern.compile(".*deskclock"))),5000)
+        if (external) {
+            println("External Clock is visible")
+            device.pressBack()
+        } else {
+            println("Checking in-app stopwatch fallback. Current app: ${device.currentPackageName}")
+            screen.onNodeWithText("Stopwatch").assertExists()
+            screen.onNodeWithText("Start").assertExists()
+        }
+    }
+
+    @Test fun openSystemSettings() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        screen.onNode(hasSetTextAction()).performTextInput("Open Settings")
+        screen.onNodeWithContentDescription("Send request").performClick()
         try {
-            assertTrue("Clock failed to open", device.wait(Until.hasObject(By.pkg(java.util.regex.Pattern.compile(".*deskclock"))),8000))
-            val tab = device.findObject(By.textContains("Stopwatch")) ?: device.findObject(By.descContains("Stopwatch"))
-            if (tab!=null) {
-                tab.click()
-                assertTrue(device.wait(Until.hasObject(By.descContains("Start")),3000) ||
-                    device.hasObject(By.textContains("Start")))
-            }
+            assertTrue("Settings handoff failed",device.wait(Until.hasObject(By.pkg("com.android.settings")),8000))
         } finally { device.pressBack() }
     }
 }

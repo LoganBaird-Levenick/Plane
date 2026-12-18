@@ -16,6 +16,7 @@ From a successful Android run, download the **Plane-ARM64** artifact for a recen
 | Try saying | What happens |
 | --- | --- |
 | “Open Clock” or “Open Calculator” | A stable speech prefix can open the app before the sentence ends. App launches require Plane to be in the foreground. |
+| “Show stopwatch” | Start, record laps and draft a lap time. This is also the fallback when no Clock app handles the launch. |
 | “Show tomorrow’s schedule” | Reads busy periods from selected visible calendars. The search ends at 6 pm in the phone’s time zone. Today and tomorrow, 30 or 60 minutes, and whole-hour start times are supported. |
 | “Draft a message saying I’ll be there soon” | Creates an editable local draft. |
 | “Set a timer for five minutes” | Previews the duration and lets the clock app handle the timer after confirmation. |
@@ -40,6 +41,6 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s host -v
 ```
 
-Use a fresh Android 15 Google APIs emulator with Clock installed and calendar permission ungranted to run `./gradlew connectedDebugAndroidTest`. Device tests use a disposable emulator. Do not run UI automation against a personal device. The preview APK contains no AccessibilityService, test runner, contacts permission, calendar write access or SMS-send permission.
+Use a fresh Android 15 Google APIs emulator with calendar permission ungranted to run `./gradlew connectedDebugAndroidTest`. Device tests use a disposable emulator. Do not run UI automation against a personal device. The preview APK contains no AccessibilityService, test runner, contacts permission, calendar write access or SMS-send permission.
 
 The Gradle wrapper and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) runtime are distributed by their upstream projects under the Apache License 2.0. Model source and configuration are documented in the [streaming English Zipformer guide](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/online-transducer/zipformer-transducer-models.html). The separate [MiniCPM-o weights](https://huggingface.co/openbmb/MiniCPM-o-4_5) are never bundled in the phone app.

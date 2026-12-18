@@ -24,6 +24,7 @@ sealed interface Task {
     data class Lookup(val query: String, val map: Boolean): Task
     data class Timer(val seconds: Int): Task
     data class Clarify(val question: String): Task
+    enum class Watch : Task { SHOW, START, LAP, PAUSE, RESET, DRAFT, LAP_AND_DRAFT }
     data object DraftReview: Task
     data object Help: Task
     data object Pause: Task
@@ -72,6 +73,19 @@ object Commands {
         if (s.startsWith("draft:") || s.startsWith("note:")) return Task.Text(raw.substringAfter(':').trim())
         if (negation.containsMatchIn(s) || s.contains('"') || s.contains('“'))
             return Task.Clarify("I paused. Tell me just the step you want me to take.")
+        if (s.contains("stopwatch") || s.contains("stop watch") || s in listOf("lap","take a lap","record a lap","start it","draft lap","draft the lap","draft last lap","pause it") ||
+            s.contains("lap time") || s.contains("take a lap")) {
+            return when {
+                "take a lap" in s && ("draft" in s || "note" in s) -> Task.Watch.LAP_AND_DRAFT
+                "draft" in s || "note" in s || "lap time" in s -> Task.Watch.DRAFT
+                "lap" in s -> Task.Watch.LAP
+                "show" in s || "where" in s -> Task.Watch.SHOW
+                "reset" in s -> Task.Watch.RESET
+                "stop " in s && "stop watch" !in s || "pause" in s -> Task.Watch.PAUSE
+                "start" in s -> Task.Watch.START
+                else -> Task.Watch.SHOW
+            }
+        }
         val edit = previous != null && Regex("""^(actually|change|make|after|before|tomorrow|today|instead|draft it|text it|use )""").containsMatchIn(s)
         val quotedMessage = message.matchEntire(raw.trim())
         if (quotedMessage != null && !edit && !s.contains("free hour") && !s.contains("availability") && !s.contains("free time"))

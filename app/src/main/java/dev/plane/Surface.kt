@@ -116,9 +116,9 @@ internal fun Plane(p: Pilot,onCalendar:()->Unit,onPair:(Pairing)->Unit,onListen:
                     color=Color.White,fontSize=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
                 if (p.panel!=Panel.HOME || Voice.active || p.paused) {
                     Row(Modifier.fillMaxWidth().padding(horizontal=14.dp),horizontalArrangement=Arrangement.SpaceBetween) {
-                        if (!p.paused) TextButton({p.pause()}) { Icon(Icons.Rounded.Pause,null); Text(" Pause") }
+                        if (!p.paused) TextButton({p.pause()}) { Icon(Icons.Rounded.Pause,null); Spacer(Modifier.width(5.dp)); Text("Pause") }
                         else Spacer(Modifier.width(1.dp))
-                        TextButton({p.end()}) { Icon(Icons.Rounded.Stop,null,tint=Rose); Text(" Stop",color=Rose) }
+                        TextButton({p.end()}) { Icon(Icons.Rounded.Stop,null,tint=Rose); Spacer(Modifier.width(5.dp)); Text("Stop",color=Rose) }
                     }
                 } else Spacer(Modifier.height(21.dp))
                 if (!p.paused) Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).padding(bottom=14.dp)
@@ -215,6 +215,30 @@ private fun Suggestion(icon:ImageVector,tint:Color,label:String,action:()->Unit)
 @Composable
 private fun Details(p:Pilot,permission:()->Unit,submit:(String)->Unit) {
     when (p.panel) {
+        Panel.WATCH -> {
+            Heading("Stopwatch")
+            var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+            val running = p.runningSince > 0L
+            LaunchedEffect(p.runningSince) {
+                while (running) {
+                    now=android.os.SystemClock.elapsedRealtime()
+                    kotlinx.coroutines.delay(50)
+                }
+            }
+            val value = p.elapsed + (if (running) (now-p.runningSince).coerceAtLeast(0L) else 0L)
+            Text(watchTime(value),fontSize=42.sp,color=Blue,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace)
+            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Button({p.watch(if (running) Task.Watch.PAUSE else Task.Watch.START)}) { Text(if (running) "Hold" else "Start") }
+                OutlinedButton({p.watch(if (running) Task.Watch.LAP else Task.Watch.RESET)}) { Text(if (running) "Lap" else "Reset") }
+            }
+            if (p.note.isNotEmpty()) Hint(p.note)
+            if (p.laps.isNotEmpty()) {
+                TextButton({p.watch(Task.Watch.DRAFT)}) { Text("Draft last lap") }
+                for (i in p.laps.indices.reversed()) {
+                    Text("Lap ${i+1} · ${watchTime(p.laps[i] - (p.laps.getOrNull(i-1) ?: 0L))}",color=Color.White)
+                }
+            }
+        }
         Panel.AGENDA -> {
             val s=p.schedule
             Heading(s?.day ?: "Your schedule")
@@ -287,7 +311,7 @@ private fun Details(p:Pilot,permission:()->Unit,submit:(String)->Unit) {
             Heading("Try a command")
             Hint("Tap an example, or speak with the mic on.")
             listOf("Show tomorrow’s schedule","Find a free hour tomorrow after two and draft a text",
-                "Open Clock","Set a timer for five minutes","Draft a message saying I’m on my way",
+                "Open Clock","Show stopwatch","Set a timer for five minutes","Draft a message saying I’m on my way",
                 "Directions to the airport","Search for weekend events").forEach {
                 Suggestion(Icons.AutoMirrored.Rounded.ArrowForward,Blue,it) { submit(it) }
             }

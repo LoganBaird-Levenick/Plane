@@ -15,7 +15,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import java.time.LocalDate
 
-internal enum class Panel { HOME, AGENDA, DRAFT, REVIEW, TASK, HELP, INFO, THINKING }
+internal enum class Panel { HOME, WATCH, AGENDA, DRAFT, REVIEW, TASK, HELP, INFO, THINKING }
 
 internal class Pilot(private val app: Application) : AndroidViewModel(app) {
     var panel by mutableStateOf(Panel.HOME)
@@ -43,6 +43,41 @@ internal class Pilot(private val app: Application) : AndroidViewModel(app) {
     private var partial = StablePrefix()
     private var started: Task? = null
     private var lastEdit = 0L
+    var runningSince by mutableLongStateOf(0L)
+        private set
+    var elapsed by mutableLongStateOf(0L)
+        private set
+    var laps by mutableStateOf(listOf<Long>())
+        private set
+
+    fun watch(action: Task.Watch) {
+        val now = SystemClock.elapsedRealtime()
+        if (action != Task.Watch.SHOW && panel != Panel.WATCH && action != Task.Watch.START) {
+            inform("Stopwatch", "Open the stopwatch first.")
+            return
+        }
+        panel=Panel.WATCH
+        previous=null
+        note=""
+        when (action) {
+            Task.Watch.START -> if (runningSince==0L) runningSince=now
+            Task.Watch.PAUSE -> if (runningSince!=0L) { elapsed += now-runningSince; runningSince=0L }
+            Task.Watch.RESET -> if (runningSince==0L) { elapsed=0L; laps=emptyList() }
+            Task.Watch.LAP,Task.Watch.LAP_AND_DRAFT -> {
+                if (runningSince==0L) { note="Start the stopwatch before recording a lap."; return }
+                laps = laps + (elapsed+now-runningSince)
+                if (action==Task.Watch.LAP_AND_DRAFT) watch(Task.Watch.DRAFT)
+            }
+            Task.Watch.DRAFT -> {
+                if (laps.isEmpty()) { note="Record a lap first."; return }
+                draft="Lap ${laps.size} · ${watchTime(laps.last() - (laps.getOrNull(laps.size-2) ?: 0L))}"
+                fromCalendar=false
+                watch(Task.Watch.PAUSE)
+                panel=Panel.DRAFT
+            }
+            Task.Watch.SHOW -> Unit
+        }
+    }
 
     init { Voice.receiver = ::words }
 
@@ -68,10 +103,12 @@ internal class Pilot(private val app: Application) : AndroidViewModel(app) {
         retire()
         caption = ""; heard = ""; input = ""; draft = ""; note = ""
         previous = null; schedule = null; paused = false; fromCalendar = false
+        runningSince=0L; elapsed=0L; laps=emptyList()
         panel = Panel.HOME
     }
 
     fun pause() {
+        if (panel == Panel.WATCH) watch(Task.Watch.PAUSE)
         retire()
         Voice.stop()
         caption = ""
@@ -128,7 +165,11 @@ internal class Pilot(private val app: Application) : AndroidViewModel(app) {
         lastEdit = SystemClock.elapsedRealtime()
         input = ""; heard = text; caption = ""
         when (command) {
-            is Task.Calendar -> load(command.request)
+            is Task.Watch -> watch(command)
+            is Task.Calendar -> {
+                if (early == command && schedule?.query == command.request) return
+                load(command.request)
+            }
             is Task.Launch -> {
                 if (command == early) return
                 previous = null
@@ -292,7 +333,8 @@ internal class Pilot(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun open(target: Destination) {
-        val intent = app.packageManager.getLaunchIntentForPackage(target.pkg) ?: when(target) {
+        val clock = if (target == Destination.CLOCK) app.packageManager.getLaunchIntentForPackage("com.android.deskclock") else null
+        val intent = app.packageManager.getLaunchIntentForPackage(target.pkg) ?: clock ?: when(target) {
             Destination.CLOCK -> Intent(AlarmClock.ACTION_SHOW_ALARMS)
             Destination.SETTINGS -> Intent(Settings.ACTION_SETTINGS)
             Destination.CAMERA -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
@@ -302,6 +344,11 @@ internal class Pilot(private val app: Application) : AndroidViewModel(app) {
         }
         if (intent == null) inform("${target.label} unavailable","Check whether the app is installed.")
         else if (launch?.invoke(intent) == true) inform(target.label,"Launch requested. Come back to Plane for another task.")
+        else if (target == Destination.CLOCK && launch != null) watch(Task.Watch.SHOW)
         else inform("Couldn’t launch ${target.label}","Return to Plane and try opening the app again.")
     }
 }
+
+
+internal fun watchTime(value: Long): String = java.lang.String.format(java.util.Locale.US,
+    "%02d:%02d.%02d", value/60000, value/1000%60, value/10%100)
