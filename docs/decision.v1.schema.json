@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plane decision v1",
+  "description": "One untrusted reply to a device-issued observation. The phone verifies the binding, authority and result. A valid document alone cannot authorize a side effect.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "session", "epoch", "state", "request", "decision"],
+  "properties": {
+    "v": { "const": 1 },
+    "session": { "$ref": "#/$defs/id" },
+    "epoch": { "$ref": "#/$defs/revision" },
+    "state": { "$ref": "#/$defs/revision" },
+    "request": { "$ref": "#/$defs/id" },
+    "decision": {
+      "oneOf": [
+        { "$ref": "#/$defs/choose" },
+        { "$ref": "#/$defs/draft" },
+        { "$ref": "#/$defs/ask" },
+        { "$ref": "#/$defs/wait" },
+        { "$ref": "#/$defs/finish" }
+      ]
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "revision": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "choose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "option"],
+      "properties": {
+        "kind": { "const": "choose" },
+        "option": { "$ref": "#/$defs/id" }
+      }
+    },
+    "draft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "text"],
+      "properties": {
+        "kind": { "const": "draft" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 }
+      }
+    },
+    "ask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "question"],
+      "properties": {
+        "kind": { "const": "ask" },
+        "question": { "$ref": "#/$defs/id" }
+      }
+    },
+    "wait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": { "kind": { "const": "wait" } }
+    },
+    "finish": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "evidence"],
+      "properties": {
+        "kind": { "const": "finish" },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        }
+      }
+    }
+  }
+}
