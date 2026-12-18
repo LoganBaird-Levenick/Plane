@@ -39,6 +39,7 @@ internal class Pilot(private val app: Application) : AndroidViewModel(app) {
     private var previous: Agenda? = null
     private var fromCalendar = false
     private var pending: Task? = null
+    var proposed by mutableStateOf(false)
     private var partial = StablePrefix()
     private var started: Task? = null
     private var lastEdit = 0L
@@ -56,6 +57,7 @@ internal class Pilot(private val app: Application) : AndroidViewModel(app) {
         loading?.cancel()
         busy = false
         pending = null
+        proposed = false
         needsCalendar = false
         partial = StablePrefix()
         started = null
@@ -88,10 +90,10 @@ internal class Pilot(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun words(value: String, final: Boolean, whenMs: Long) {
-        if (whenMs <= lastEdit || paused) return
         if (value in listOf("stop","stop plane","stop listening","cancel","end session")) {
             end(); return
         }
+        if (whenMs <= lastEdit || paused) return
         caption = value
         if (!final) {
             val next = Commands.prefix(value,LocalDate.now())
@@ -146,8 +148,20 @@ internal class Pilot(private val app: Application) : AndroidViewModel(app) {
             is Task.Clarify -> inform("One detail",command.question)
             Task.Unknown -> {
                 val token = revision
-                if (Voice.ask(text) { answer ->
-                        if (revision == token && !paused) inform("Plane",answer)
+                val choices = ModelChoice(LocalDate.now(),text)
+                if (Voice.ask(choices.prompt()) { answer ->
+                        if (revision == token && !paused) {
+                            val option = choices.resolve(answer)
+                            if (option == null) inform("Plane",answer)
+                            else if (option.second == Task.Help) panel = Panel.HELP
+                            else {
+                                pending = option.second
+                                proposed = true
+                                panel = Panel.TASK
+                                title = option.first
+                                note = "Your paired model suggested this step. Continue to run it on your phone."
+                            }
+                        }
                     }) {
                     panel = Panel.THINKING
                 } else if (Voice.connected && Voice.active) {
@@ -252,6 +266,17 @@ internal class Pilot(private val app: Application) : AndroidViewModel(app) {
 
     fun confirmTask() {
         if (panel != Panel.TASK || paused) return
+        if (proposed) {
+            val choice = pending
+            retire()
+            when (choice) {
+                is Task.Calendar -> load(choice.request)
+                is Task.Launch -> open(choice.app)
+                is Task.Text -> { previous = null; fromCalendar = false; draft = choice.value; panel = Panel.DRAFT }
+                else -> inform("Step expired","Try your request again.")
+            }
+            return
+        }
         val intent = when (val task = pending) {
             is Task.Lookup -> Intent(Intent.ACTION_VIEW,Uri.parse(
                 if (task.map) "geo:0,0?q=" + Uri.encode(task.query)

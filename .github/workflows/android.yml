@@ -3,11 +3,11 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 concurrency:
-  group: android-${{ github.ref }}
+  group: plane-preview-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
@@ -35,6 +35,19 @@ jobs:
             Plane-debug.apk
             Plane-debug.apk.sha256
           if-no-files-found: error
+      - name: Build ARM64 phone preview
+        run: |
+          ./gradlew assemblePhone --stacktrace
+          cp app/build/outputs/apk/phone/app-phone.apk Plane.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose Plane.apk
+          sha256sum Plane.apk | tee Plane.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Plane-ARM64
+          path: |
+            Plane.apk
+            Plane.apk.sha256
+          if-no-files-found: error
       - name: Check relay
         run: |
           python3 -m venv .venv
@@ -53,6 +66,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
+          emulator-boot-timeout: 360
           script: ./gradlew connectedDebugAndroidTest --stacktrace
       - uses: actions/upload-artifact@v4
         if: always()

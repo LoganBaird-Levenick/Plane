@@ -124,7 +124,7 @@ internal class Realtime(
                     ready()
                     if (question != null) {
                         val messages = JSONArray().put(JSONObject().put("role","system").put("content",
-                            "Answer briefly. You can advise but cannot perform phone actions or verify results."))
+                            "Answer briefly. You can advise or suggest one of the supplied option tokens. Never claim to have run an action."))
                             .put(JSONObject().put("role","user").put("content",question))
                         val input = JSONObject().put("messages",messages).put("streaming",false)
                             .put("enable_thinking",false).put("tts",JSONObject().put("enabled",false))

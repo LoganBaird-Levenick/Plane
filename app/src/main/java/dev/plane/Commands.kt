@@ -68,6 +68,7 @@ object Commands {
         if (s in listOf("help","guide","what can you do","show commands","show me what you can do")) return Task.Help
         if (s in listOf("open draft","put it in messages","send","send it","send message","open in messages","share draft","send the message"))
             return if (hasDraft) Task.DraftReview else Task.Clarify("What should the message say?")
+        if (s in listOf("write a message","draft a message","draft a text","new draft","new note","text","write a note")) return Task.Text("")
         if (s.startsWith("draft:") || s.startsWith("note:")) return Task.Text(raw.substringAfter(':').trim())
         if (negation.containsMatchIn(s) || s.contains('"') || s.contains('“'))
             return Task.Clarify("I paused. Tell me just the step you want me to take.")
@@ -75,7 +76,7 @@ object Commands {
         val quotedMessage = message.matchEntire(raw.trim())
         if (quotedMessage != null && !edit && !s.contains("free hour") && !s.contains("availability") && !s.contains("free time"))
             return Task.Text(quotedMessage.groupValues.last())
-        if (calendar.containsMatchIn(s) || edit) {
+        if (calendar.containsMatchIn(s) || edit || Regex("""^(today|tomorrow) after """).containsMatchIn(s)) {
             if (Regex("""\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|yesterday|before|tonight|next month)\b""").containsMatchIn(s))
                 return Task.Clarify("I can check today or tomorrow. Try “Tomorrow after 2 pm”.")
             val date = when {
@@ -103,7 +104,6 @@ object Commands {
                 else if (edit) previous!!.minutes else 60
             return Task.Calendar(Agenda(date, hour, plan.containsMatchIn(s) || (edit && previous!!.draft), length))
         }
-        if (s in listOf("write a message","draft a message","draft a text","new draft","new note","text","write a note")) return Task.Text("")
         if (s.contains("timer")) {
             val parsed = timer.matchEntire(s) ?: return Task.Clarify("How long? Try “Set a timer for five minutes”.")
             val n = number(parsed.groupValues[1])

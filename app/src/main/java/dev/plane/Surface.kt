@@ -298,7 +298,7 @@ private fun Details(p:Pilot,permission:()->Unit,submit:(String)->Unit) {
             Heading(p.title)
             Hint(p.note)
             if (p.panel==Panel.TASK) {
-                Hint("The destination app will receive this request.")
+                if (!p.proposed) Hint("The destination app will receive this request.")
                 Button({p.confirmTask()}) { Text("Continue") }
             } else TextButton({p.end()}) { Text("New task") }
         }
