@@ -21,5 +21,17 @@ jobs:
       - name: Install Android 17
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"'
       - run: scripts/speech-deps.sh
-      - name: Test the Android project
-        run: ./gradlew testDebugUnitTest --stacktrace
+      - name: Test and assemble Plane
+        run: ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest --stacktrace
+      - name: Verify APK signature
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Plane-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose Plane-debug.apk
+          sha256sum Plane-debug.apk | tee Plane-debug.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Plane-Android
+          path: |
+            Plane-debug.apk
+            Plane-debug.apk.sha256
+          if-no-files-found: error
