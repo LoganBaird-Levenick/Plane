@@ -17,11 +17,14 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    sourceSets["main"].assets.srcDir("speech/assets")
+    androidResources { noCompress += "onnx" }
     buildFeatures { compose = true }
 }
 dependencies {
     val compose = platform("androidx.compose:compose-bom:2025.10.01")
     implementation(compose)
+    implementation(files("speech/sherpa.aar"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
